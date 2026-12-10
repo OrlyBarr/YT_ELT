@@ -175,10 +175,13 @@ Both layers use a table named `yt_api` with quoted, mixed-case column names.
 
 Defined in [`include/soda/checks.yml`](include/soda/checks.yml) and run against both schemas:
 
+- The table is not empty
 - No missing `Video_ID`
 - No duplicate `Video_ID`
 - `Likes_Count` is never greater than `Video_Views`
 - `Comments_Count` is never greater than `Video_Views`
+
+**Delete guard.** Each load deletes videos that are no longer in the new data. Before it changes anything, `update_db` stops with an error if the incoming data is empty, or if the load would delete more than 5% of the rows already in the table (at least 5 rows are always allowed). This protects the tables from an empty or partial API response. The limits are `MAX_DELETE_FRACTION` and `MIN_DELETE_ALLOWANCE` in `data_utils.py`.
 
 ---
 

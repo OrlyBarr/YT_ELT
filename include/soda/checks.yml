@@ -1,4 +1,5 @@
 checks for yt_api:
+  - row_count > 0
   - missing_count("Video_ID") = 0
   - duplicate_count("Video_ID") = 0
 

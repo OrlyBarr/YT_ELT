@@ -106,6 +106,41 @@ def upgrade_count_columns(cur, schema):
         cur.execute(f"ALTER TABLE {schema}.{table} {alter_clauses};")
 
 
+# A load may remove at most this share of the rows already in the table (but never fewer
+# than MIN_DELETE_ALLOWANCE rows, so small tables can still drop a video or two).
+MAX_DELETE_FRACTION = 0.05
+MIN_DELETE_ALLOWANCE = 5
+
+
+def ids_to_delete_or_fail(schema, table_ids, new_ids):
+    """Return the IDs to delete, or raise if the incoming data looks incomplete.
+
+    The load deletes every ID that is in the table but missing from the new data. An empty
+    or partial pull (API quota problem, temporary YouTube glitch) would otherwise wipe the
+    table while the run still looks green. Call this BEFORE changing anything, so a bad
+    pull leaves the table exactly as it was.
+    """
+    table_ids = set(table_ids)
+    new_ids = set(new_ids)
+
+    if not new_ids:
+        raise ValueError(
+            f"{schema}: the incoming data has no videos. Refusing to load, "
+            f"because it would delete all {len(table_ids)} rows."
+        )
+
+    ids_to_delete = table_ids - new_ids
+    allowed = max(MIN_DELETE_ALLOWANCE, int(len(table_ids) * MAX_DELETE_FRACTION))
+
+    if len(ids_to_delete) > allowed:
+        raise ValueError(
+            f"{schema}: this load would delete {len(ids_to_delete)} of {len(table_ids)} rows "
+            f"(limit {allowed}). The incoming data looks incomplete, so nothing was changed."
+        )
+
+    return ids_to_delete
+
+
 def get_video_ids(cur, schema):
 
     cur.execute(f"""SELECT "Video_ID" FROM {schema}.{table};""")

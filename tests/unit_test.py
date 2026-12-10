@@ -49,3 +49,47 @@ def test_dags_integrity(dagbag):
             expected_count == actual_count
         ), f"DAG {dag_id} has {actual_count} tasks, expected {expected_count}."
         print(dag_id, len(dag.tasks))
+
+
+# --- Guard against empty or partial pulls (ids_to_delete_or_fail) ---
+
+def test_delete_guard_rejects_empty_pull():
+    from datawarehouse.data_utils import ids_to_delete_or_fail
+    import pytest
+
+    table_ids = [f"id{i}" for i in range(1000)]
+    with pytest.raises(ValueError, match="no videos"):
+        ids_to_delete_or_fail("staging", table_ids, [])
+
+
+def test_delete_guard_rejects_partial_pull():
+    from datawarehouse.data_utils import ids_to_delete_or_fail
+    import pytest
+
+    table_ids = [f"id{i}" for i in range(1000)]
+    half = table_ids[:500]
+    with pytest.raises(ValueError, match="would delete 500 of 1000"):
+        ids_to_delete_or_fail("core", table_ids, half)
+
+
+def test_delete_guard_allows_normal_changes():
+    from datawarehouse.data_utils import ids_to_delete_or_fail
+
+    table_ids = [f"id{i}" for i in range(1000)]
+    # 3 videos removed on YouTube and 2 new ones: well inside the limit
+    new_ids = table_ids[3:] + ["new1", "new2"]
+    assert ids_to_delete_or_fail("staging", table_ids, new_ids) == {"id0", "id1", "id2"}
+
+
+def test_delete_guard_allows_first_load_into_empty_table():
+    from datawarehouse.data_utils import ids_to_delete_or_fail
+
+    assert ids_to_delete_or_fail("staging", [], ["a", "b"]) == set()
+
+
+def test_delete_guard_allows_small_tables_to_drop_a_few_rows():
+    from datawarehouse.data_utils import ids_to_delete_or_fail
+
+    # 5% of 20 rows is 1, but the minimum allowance of 5 still lets a small table lose a video
+    table_ids = [f"id{i}" for i in range(20)]
+    assert ids_to_delete_or_fail("core", table_ids, table_ids[2:]) == {"id0", "id1"}

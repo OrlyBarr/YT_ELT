@@ -1,4 +1,4 @@
-from datawarehouse.data_utils import get_conn_cursor, close_conn_cursor, create_schema, create_table, get_video_ids
+from datawarehouse.data_utils import get_conn_cursor, close_conn_cursor, create_schema, create_table, get_video_ids, ids_to_delete_or_fail
 from datawarehouse.data_loading import load_data
 from datawarehouse.data_modification import insert_rows, update_rows, delete_rows
 from datawarehouse.data_transformation import transform_data
@@ -27,6 +27,11 @@ def staging_table():
 
         table_ids = get_video_ids(cur,schema)
 
+        ids_in_json = {row['video_id'] for row in YT_data}
+
+        # Stops the run before anything changes if the file is empty or far smaller than the table
+        ids_to_delete = ids_to_delete_or_fail(schema, table_ids, ids_in_json)
+
         for row in YT_data:
 
             if len(table_ids) == 0:
@@ -37,10 +42,6 @@ def staging_table():
                     update_rows(cur,conn,schema,row)
                 else:
                     insert_rows(cur,conn,schema,row)
-
-        ids_in_json = {row['video_id'] for row in YT_data}
-
-        ids_to_delete = set(table_ids)-ids_in_json
 
         if ids_to_delete:
             delete_rows(cur,conn,schema,ids_to_delete)
@@ -72,14 +73,15 @@ def core_table():
     
         table_ids = get_video_ids(cur,schema)
 
-        current_video_ids = set()
-
         cur.execute(f"SELECT * FROM staging.{table};")
         rows = cur.fetchall()
 
-        for row in rows:
+        current_video_ids = {row["Video_ID"] for row in rows}
 
-            current_video_ids.add(row["Video_ID"])
+        # Stops the run before anything changes if staging is empty or far smaller than core
+        ids_to_delete = ids_to_delete_or_fail(schema, table_ids, current_video_ids)
+
+        for row in rows:
 
             if len(table_ids) == 0:
                 transformed_row = transform_data(row)
@@ -93,8 +95,6 @@ def core_table():
 
                 else:
                     insert_rows(cur, conn, schema, transformed_row)
-
-        ids_to_delete = set(table_ids) - current_video_ids
 
         if ids_to_delete:
             delete_rows(cur,conn,schema,ids_to_delete)
