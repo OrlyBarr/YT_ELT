@@ -1,4 +1,4 @@
-from datetime import timedelta, datetime
+from datetime import timedelta
 
 
 def parse_duration(duration_str):
@@ -24,7 +24,8 @@ def transform_data(row):
 
         duration_td = parse_duration(row['Duration'])
 
-        row['Duration'] = (datetime.min + duration_td).time()
+        # A timedelta is saved as a Postgres INTERVAL, which, unlike TIME, has no 24-hour limit.
+        row['Duration'] = duration_td
 
         row['Video_Type'] = 'Short' if duration_td.total_seconds() <= 60 else 'Normal'
 

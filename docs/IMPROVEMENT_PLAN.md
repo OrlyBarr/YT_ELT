@@ -17,7 +17,7 @@ Findings from a project review on 9 November 2026. Measurements are from that da
 
 - [ ] **4. Check each layer before loading the next: staging, check, core, check, dashboard.** Effort: M
   - Why: a failed staging check cannot currently stop bad data reaching core. Do this together with item 17.
-- [ ] **5. Add Soda checks for row count, missing titles and dates, negative counts, ID length, valid `Video_Type` values and expected columns.** Effort: S
+- [x] **5. Add Soda checks for row count, missing titles and dates, negative counts, ID length, valid `Video_Type` values and expected columns.** Effort: S
   - Why: the current four checks cover only IDs and two ratios. Add a freshness check after item 9.
 - [ ] **6. Add retries with backoff and request timeouts, and move `dagrun_timeout` and `max_active_runs` onto each `DAG(...)`.** Effort: S
   - Why: one temporary error loses a day, calls can hang, and Airflow ignores those two settings in `default_args`.
@@ -44,7 +44,7 @@ Findings from a project review on 9 November 2026. Measurements are from that da
   - Why: request errors include the full URL, and one missing variable breaks all three DAGs at import.
 - [ ] **15. Remove the hard-coded `elt_db`, replace the manual `env_file` toggling, and install with the Airflow constraints file.** Effort: S
   - Why: config can drift between local and CI, and image builds are not reproducible.
-- [ ] **16. Store duration as integer seconds, use `TIMESTAMPTZ`, and document `Video_Type` as a heuristic.** Effort: S to M
+- [ ] **16. ~~Store duration as integer seconds~~ (done: core `Duration` is now `INTERVAL`), use `TIMESTAMPTZ`, and document `Video_Type` as a heuristic.** Effort: S to M
   - Why: `TIME` wraps at 24 hours, and the 60-second Shorts rule may misclassify newer videos of up to 3 minutes.
 - [ ] **17. Merge the three chained DAGs into one and update the task-count test and CI loop.** Effort: M
   - Why: a green DAG only means the next one was triggered, not that it succeeded. This also simplifies items 4 and 10.

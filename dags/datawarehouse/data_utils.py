@@ -59,7 +59,7 @@ def create_table(schema):
                         "Video_ID" VARCHAR(11) PRIMARY KEY NOT NULL,
                         "Video_Title" TEXT NOT NULL,
                         "Upload_Date" TIMESTAMP NOT NULL,
-                        "Duration" TIME NOT NULL,
+                        "Duration" INTERVAL NOT NULL,
                         "Video_Type" VARCHAR(10) NOT NULL, 
                         "Video_Views" BIGINT,
                         "Likes_Count" BIGINT,
@@ -73,6 +73,8 @@ def create_table(schema):
     # CREATE TABLE IF NOT EXISTS never changes a table that already exists,
     # so tables created while these columns were INT are upgraded here.
     upgrade_count_columns(cur, schema)
+    if schema == 'core':
+        upgrade_duration_column(cur, schema)
 
     conn.commit()
     
@@ -104,6 +106,41 @@ def upgrade_count_columns(cur, schema):
     if int_columns:
         alter_clauses = ", ".join(f'ALTER COLUMN "{col}" TYPE BIGINT' for col in int_columns)
         cur.execute(f"ALTER TABLE {schema}.{table} {alter_clauses};")
+
+
+def upgrade_duration_column(cur, schema):
+    """Convert core "Duration" from TIME to INTERVAL, and repair videos of 24 hours or more.
+
+    TIME is a time of day, so it wraps at 24 hours: a video of 1 day and 2 seconds was
+    stored as 00:00:02. INTERVAL holds any length. The daily update never rewrites
+    Duration, so the wrapped rows are recomputed here from staging's ISO-8601 text
+    (Postgres reads 'P1DT2S' as an interval). Runs once: after that the column is INTERVAL.
+    """
+    cur.execute(
+        """
+        SELECT data_type
+        FROM information_schema.columns
+        WHERE table_schema = %s AND table_name = %s AND column_name = 'Duration';
+        """,
+        (schema, table),
+    )
+    row = cur.fetchone()
+    if not row or row["data_type"] != "time without time zone":
+        return
+
+    cur.execute(
+        f"""ALTER TABLE {schema}.{table}
+            ALTER COLUMN "Duration" TYPE INTERVAL USING "Duration" - TIME '00:00:00';"""
+    )
+    cur.execute(
+        f"""
+        UPDATE {schema}.{table} c
+        SET "Duration" = s."Duration"::INTERVAL
+        FROM staging.{table} s
+        WHERE s."Video_ID" = c."Video_ID"
+          AND c."Duration" <> s."Duration"::INTERVAL;
+        """
+    )
 
 
 # A load may remove at most this share of the rows already in the table (but never fewer

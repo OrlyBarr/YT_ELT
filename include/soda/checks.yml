@@ -1,8 +1,49 @@
+# Checks shared by staging.yt_api and core.yt_api.
+# Core-only checks (Video_Type, TIME duration) are in checks_core.yml.
 checks for yt_api:
   - row_count > 0
+
+  - schema:
+      name: Expected columns and count types
+      fail:
+        when required column missing:
+          - Video_ID
+          - Video_Title
+          - Upload_Date
+          - Duration
+          - Video_Views
+          - Likes_Count
+          - Comments_Count
+        when wrong column type:
+          Video_Views: bigint
+          Likes_Count: bigint
+          Comments_Count: bigint
+
+  # Video IDs
   - missing_count("Video_ID") = 0
   - duplicate_count("Video_ID") = 0
+  - invalid_count("Video_ID") = 0:
+      name: Video_ID is 11 characters of A-Z, a-z, 0-9, _ or -
+      valid regex: ^[A-Za-z0-9_-]{11}$
 
+  # Titles and dates
+  - missing_count("Video_Title") = 0:
+      missing values: ['']
+  - missing_count("Upload_Date") = 0
+  - future_upload_dates = 0:
+      name: No Upload_Date in the future
+      future_upload_dates query: |
+        SELECT COUNT(*)
+        FROM yt_api
+        WHERE "Upload_Date" > NOW() AT TIME ZONE 'UTC' + INTERVAL '1 day'
+
+  # Counts
+  - negative_counts = 0:
+      name: No negative views, likes or comments
+      negative_counts query: |
+        SELECT COUNT(*)
+        FROM yt_api
+        WHERE "Video_Views" < 0 OR "Likes_Count" < 0 OR "Comments_Count" < 0
   - likes_count_greater_than_vid_views = 0:
       name: Check for Like_Count greater than Video_Views
       likes_count_greater_than_vid_views query: |

@@ -1,0 +1,21 @@
+# Checks only core.yt_api can pass: staging has no Video_Type and stores Duration as text.
+checks for yt_api:
+  - schema:
+      name: Core columns and types
+      fail:
+        when required column missing:
+          - Video_Type
+        when wrong column type:
+          Duration: interval
+
+  - invalid_count("Video_Type") = 0:
+      name: Video_Type is Short or Normal
+      valid values: ['Short', 'Normal']
+  - missing_count("Video_Type") = 0
+
+  - video_type_matches_duration = 0:
+      name: Video_Type matches Duration (Short if 60 seconds or less)
+      video_type_matches_duration query: |
+        SELECT COUNT(*)
+        FROM yt_api
+        WHERE ("Video_Type" = 'Short') <> ("Duration" <= INTERVAL '60 seconds')

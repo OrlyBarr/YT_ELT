@@ -159,27 +159,36 @@ Both layers use a table named `yt_api` with quoted, mixed-case column names.
 | `Video_ID` | `VARCHAR(11)` PK | `VARCHAR(11)` PK |
 | `Video_Title` | `TEXT` | `TEXT` |
 | `Upload_Date` | `TIMESTAMP` | `TIMESTAMP` |
-| `Duration` | `VARCHAR(20)` (ISO-8601, e.g. `PT19M3S`) | `TIME` (e.g. `00:19:03`) |
+| `Duration` | `VARCHAR(20)` (ISO-8601, e.g. `PT19M3S`) | `INTERVAL` (e.g. `00:19:03`, or `1 day 00:00:02` for a video of 24 hours or more) |
 | `Video_Type` | — | `VARCHAR(10)`: `Short` (≤ 60s) or `Normal` |
 | `Video_Views` | `BIGINT` | `BIGINT` |
 | `Likes_Count` | `BIGINT` | `BIGINT` |
 | `Comments_Count` | `BIGINT` | `BIGINT` |
 
 **Transformations (staging → core):**
-- The ISO-8601 duration (`PT1H2M3S`) is parsed and stored as `TIME`.
+- The ISO-8601 duration (`PT1H2M3S`) is parsed and stored as `INTERVAL`, a length of time with no upper limit.
 - `Video_Type` is derived from the duration: `Short` if ≤ 60 seconds, otherwise `Normal`.
 
 ---
 
 ## Data Quality
 
-Defined in [`include/soda/checks.yml`](include/soda/checks.yml) and run against both schemas:
+[`include/soda/checks.yml`](include/soda/checks.yml) runs against both schemas:
 
 - The table is not empty
-- No missing `Video_ID`
-- No duplicate `Video_ID`
+- All expected columns exist, and the three count columns are `BIGINT`
+- No missing or duplicate `Video_ID`, and every ID is 11 characters of `A-Z a-z 0-9 _ -`
+- No missing or empty `Video_Title`, and no missing `Upload_Date`
+- No `Upload_Date` in the future
+- No negative views, likes or comments
 - `Likes_Count` is never greater than `Video_Views`
 - `Comments_Count` is never greater than `Video_Views`
+
+[`include/soda/checks_core.yml`](include/soda/checks_core.yml) runs on core only, because staging has no `Video_Type` and keeps `Duration` as text:
+
+- `Video_Type` exists, is never missing and is either `Short` or `Normal`
+- `Duration` is an `INTERVAL` column
+- `Video_Type` agrees with `Duration` (`Short` if 60 seconds or less)
 
 **Delete guard.** Each load deletes videos that are no longer in the new data. Before it changes anything, `update_db` stops with an error if the incoming data is empty, or if the load would delete more than 5% of the rows already in the table (at least 5 rows are always allowed). This protects the tables from an empty or partial API response. The limits are `MAX_DELETE_FRACTION` and `MIN_DELETE_ALLOWANCE` in `data_utils.py`.
 
