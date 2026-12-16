@@ -51,6 +51,20 @@ def test_dags_integrity(dagbag):
         print(dag_id, len(dag.tasks))
 
 
+def test_dag_limits_and_retries(dagbag):
+    from datetime import timedelta
+
+    for dag_id, dag in dagbag.dags.items():
+        # These two only work on the DAG itself, not in default_args
+        assert dag.max_active_runs == 1, dag_id
+        assert dag.dagrun_timeout == timedelta(hours=1), dag_id
+
+        for task in dag.tasks:
+            # A failed Soda check is bad data, not a temporary error, so it is not retried
+            expected_retries = 0 if task.task_id.startswith("soda_test_") else 3
+            assert task.retries == expected_retries, task.task_id
+
+
 # --- Guard against empty or partial pulls (ids_to_delete_or_fail) ---
 
 def test_delete_guard_rejects_empty_pull():

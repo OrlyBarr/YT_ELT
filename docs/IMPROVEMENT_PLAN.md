@@ -19,7 +19,7 @@ Findings from a project review on 9 November 2026. Measurements are from that da
   - Why: a failed staging check cannot currently stop bad data reaching core. Do this together with item 17.
 - [x] **5. Add Soda checks for row count, missing titles and dates, negative counts, ID length, valid `Video_Type` values and expected columns.** Effort: S
   - Why: the current four checks cover only IDs and two ratios. Add a freshness check after item 9.
-- [ ] **6. Add retries with backoff and request timeouts, and move `dagrun_timeout` and `max_active_runs` onto each `DAG(...)`.** Effort: S
+- [x] **6. Add retries with backoff and request timeouts, and move `dagrun_timeout` and `max_active_runs` onto each `DAG(...)`.** Effort: S
   - Why: one temporary error loses a day, calls can hang, and Airflow ignores those two settings in `default_args`.
 - [ ] **7a. Add a failure alert by email or Slack.** Effort: S
   - Why: failures are currently silent.

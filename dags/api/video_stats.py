@@ -13,13 +13,17 @@ API_KEY = Variable.get("API_KEY")
 CHANNEL_HANDLE = Variable.get("CHANNEL_HANDLE")
 maxResults = 50
 
+# Seconds to wait to connect, and to wait for data. Without it a stalled call hangs forever,
+# and a task that never fails is never retried.
+REQUEST_TIMEOUT = (5, 30)
+
 @task
 def get_playlist_id():
     try:
 
         url = f"https://youtube.googleapis.com/youtube/v3/channels?part=contentDetails&forHandle={CHANNEL_HANDLE}&key={API_KEY}"
 
-        response = requests.get(url)
+        response = requests.get(url, timeout=REQUEST_TIMEOUT)
 
         response.raise_for_status()
 
@@ -57,7 +61,7 @@ def get_video_ids(playlistId):
             if pageToken:
                 url += f"&pageToken={pageToken}"
 
-            response = requests.get(url)
+            response = requests.get(url, timeout=REQUEST_TIMEOUT)
 
             response.raise_for_status()
 
@@ -93,7 +97,7 @@ def extract_video_data(video_ids):
 
             url = f'https://youtube.googleapis.com/youtube/v3/videos?part=contentDetails&part=snippet&part=statistics&id={video_ids_str}&key={API_KEY}'
 
-            response = requests.get(url)
+            response = requests.get(url, timeout=REQUEST_TIMEOUT)
 
             response.raise_for_status()
 

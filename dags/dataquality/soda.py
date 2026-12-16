@@ -16,6 +16,8 @@ def yt_elt_data_quality(schema):
         task = BashOperator(
             task_id=f"soda_test_{schema}",
             bash_command=f"soda scan -d {DATASOURCE} -c {SODA_PATH}/configuration.yml -v SCHEMA={schema} {check_files}",
+            # Scanning the same bad data again gives the same result, so fail at once.
+            retries=0,
         )
         return task
     except Exception as e:
